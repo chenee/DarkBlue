@@ -8,6 +8,34 @@ improve the debug logger ,you can lookup the log at run time without connect to 
 you even could send the logger direct to other developer with email(e.g tester send log to developer),
 by your iphone.it's pretty cool.  wish it could help you for your BT LE development.
 
+## Writing a single-byte command (issue #2)
+
+When a command is a single byte (e.g. 0x26 to trigger a temperature read),
+declare the buffer as `uint8_t`, NOT `uint16_t`. A `uint16_t` array holds
+two bytes per element, so `sizeof(bytes)` returns 2 and the peripheral
+receives `0x26 0x00` instead of the expected single byte `0x26`, which is
+why the write appears to succeed but no result is ever read back.
+
+```objc
+const uint8_t bytes[] = {0x26};   // one byte, not uint16_t
+NSData *data = [NSData dataWithBytes:bytes length:sizeof(bytes)];
+
+[LGUtils writeData:data
+       charactUUID:@"<characteristic-uuid>"
+       serviceUUID:@"<service-uuid>"
+        peripheral:peripheral
+        completion:^(NSError *error) {
+            // Read the result only AFTER the write completes;
+            // do not fire the read in parallel with the write.
+            [LGUtils readDataFromCharactUUID:@"<characteristic-uuid>"
+                             serviceUUID:@"<service-uuid>"
+                              peripheral:peripheral
+                              completion:^(NSData *data, NSError *error) {
+                NSLog(@"Data : %s Error : %@", (char *)[data bytes], error);
+            }];
+        }];
+```
+
 BTW:
 logger howto ,please refer to :http://code4app.com/ios/524b9f5b6803faf178000000
 or refer the "F**King Source Code :)"
